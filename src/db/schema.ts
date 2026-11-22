@@ -1,0 +1,58 @@
+
+import {
+  sqliteTable,
+  integer,
+  text,
+  real,
+} from "drizzle-orm/sqlite-core";
+import { relations } from "drizzle-orm";
+
+// Tabla de planes disponibles
+export const planes = sqliteTable("planes", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  nombre: text("nombre").notNull(),
+  precio: real("precio").notNull(),
+  gramos: integer("gramos").notNull(),
+});
+
+// Tabla de clientes del club
+export const clientes = sqliteTable("clientes", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  nombre: text("nombre").notNull(),
+  email: text("email").notNull().unique(),
+  planId: integer("plan_id")
+    .notNull()
+    .references(() => planes.id),
+});
+
+// Tabla de pedidos mensuales
+export const pedidos = sqliteTable("pedidos", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  clienteId: integer("cliente_id")
+    .notNull()
+    .references(() => clientes.id),
+  mes: text("mes").notNull(),
+  estado: text("estado", {
+    enum: ["pendiente", "tostando", "enviado", "entregado"],
+  }).notNull(),
+});
+
+// Relaciones entre las tablas
+export const planesRelations = relations(planes, ({ many }) => ({
+  clientes: many(clientes),
+}));
+
+export const clientesRelations = relations(clientes, ({ one, many }) => ({
+  plan: one(planes, {
+    fields: [clientes.planId],
+    references: [planes.id],
+  }),
+  pedidos: many(pedidos),
+}));
+
+export const pedidosRelations = relations(pedidos, ({ one }) => ({
+  cliente: one(clientes, {
+    fields: [pedidos.clienteId],
+    references: [clientes.id],
+  }),
+}));
