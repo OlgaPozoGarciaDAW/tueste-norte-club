@@ -1,7 +1,10 @@
+
 import { NextResponse } from "next/server";
+import { headers } from "next/headers";
 import { db } from "../../../db";
-import { pedidos } from "../../../db/schema";
-import { eq } from "drizzle-orm";
+import { clientes, pedidos } from "../../../db/schema";
+import { and, eq, desc } from "drizzle-orm";
+import { auth } from "@/lib/auth";
 
 const estadosValidos = [
   "pendiente",
@@ -12,6 +15,28 @@ const estadosValidos = [
 
 export async function GET(request: Request) {
   try {
+    // Comprobar la sesión
+    const session = await auth.api.getSession({
+      headers: await headers(),
+    });
+
+    if (!session) {
+      return NextResponse.json(
+        { error: "No autorizado" },
+        { status: 401 }
+      );
+    }
+
+    // Buscar el cliente asociado al usuario
+    const cliente = await db.query.clientes.findFirst({
+      where: eq(clientes.userId, session.user.id),
+    });
+
+    if (!cliente) {
+      return NextResponse.json([]);
+    }
+
+    // Obtener el filtro de estado
     const { searchParams } = new URL(request.url);
     const estado = searchParams.get("estado");
 
@@ -25,13 +50,18 @@ export async function GET(request: Request) {
       );
     }
 
+    // Consultar únicamente los pedidos del cliente
     const listaPedidos = await db.query.pedidos.findMany({
       with: {
         cliente: true,
       },
       where: estado
-        ? eq(pedidos.estado, estado as (typeof estadosValidos)[number])
-        : undefined,
+        ? and(
+            eq(pedidos.clienteId, cliente.id),
+            eq(pedidos.estado, estado as (typeof estadosValidos)[number])
+          )
+        : eq(pedidos.clienteId, cliente.id),
+      orderBy: [desc(pedidos.id)],
     });
 
     return NextResponse.json(listaPedidos);

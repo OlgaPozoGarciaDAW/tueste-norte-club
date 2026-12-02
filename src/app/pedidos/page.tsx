@@ -1,29 +1,53 @@
+
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { eq, desc } from "drizzle-orm";
+
+import { auth } from "@/lib/auth";
 import { db } from "../../db";
-import { pedidos } from "../../db/schema";
-import { desc } from "drizzle-orm";
+import { clientes, pedidos } from "../../db/schema";
 
 export default async function PedidosPage() {
-  const listaPedidos = await db.query.pedidos.findMany({
-    with: {
-      cliente: true,
-    },
-    orderBy: [desc(pedidos.id)],
+  // Comprobar la sesión del usuario
+  const session = await auth.api.getSession({
+    headers: await headers(),
   });
+
+  // Si no hay sesión, redirigir al login
+  if (!session) {
+    redirect("/login");
+  }
+
+  // Buscar el cliente asociado a la cuenta
+  const cliente = await db.query.clientes.findFirst({
+    where: eq(clientes.userId, session.user.id),
+  });
+
+  // Si no tiene cliente asociado, no mostrar pedidos
+  const listaPedidos = cliente
+    ? await db.query.pedidos.findMany({
+        where: eq(pedidos.clienteId, cliente.id),
+        with: {
+          cliente: true,
+        },
+        orderBy: [desc(pedidos.id)],
+      })
+    : [];
 
   return (
     <main className="min-h-screen bg-[#faf8f5] px-5 py-10">
       <div className="mx-auto max-w-4xl">
         <h1 className="mb-2 text-3xl font-bold text-stone-900">
-          Pedidos del club ☕
+          Mis pedidos ☕
         </h1>
 
         <p className="mb-8 text-stone-600">
-          Consulta los pedidos registrados en nuestra base de datos.
+          Consulta tus pedidos del club.
         </p>
 
         {listaPedidos.length === 0 ? (
           <p className="rounded-xl bg-white p-6 text-stone-600 shadow-sm">
-            Todavía no hay pedidos registrados.
+            Todavía no tienes pedidos registrados.
           </p>
         ) : (
           <div className="space-y-4">

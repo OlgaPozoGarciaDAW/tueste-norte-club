@@ -6,6 +6,7 @@ import {
   real,
 } from "drizzle-orm/sqlite-core";
 import { relations } from "drizzle-orm";
+import { user } from "./auth-schema";
 
 // Tabla de planes disponibles
 export const planes = sqliteTable("planes", {
@@ -23,6 +24,9 @@ export const clientes = sqliteTable("clientes", {
   planId: integer("plan_id")
     .notNull()
     .references(() => planes.id),
+  userId: text("user_id")
+    .unique()
+    .references(() => user.id),
 });
 
 // Tabla de pedidos mensuales
@@ -48,6 +52,10 @@ export const clientesRelations = relations(clientes, ({ one, many }) => ({
     references: [planes.id],
   }),
   pedidos: many(pedidos),
+  user: one(user, {
+    fields: [clientes.userId],
+    references: [user.id],
+  }),
 }));
 
 export const pedidosRelations = relations(pedidos, ({ one }) => ({
@@ -56,3 +64,5 @@ export const pedidosRelations = relations(pedidos, ({ one }) => ({
     references: [clientes.id],
   }),
 }));
+
+export * from "./auth-schema";
