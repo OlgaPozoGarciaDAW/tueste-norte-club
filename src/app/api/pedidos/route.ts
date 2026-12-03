@@ -1,10 +1,10 @@
 
 import { NextResponse } from "next/server";
 import { headers } from "next/headers";
-import { db } from "../../../db";
+import { getDb } from "../../../db";
 import { clientes, pedidos } from "../../../db/schema";
 import { and, eq, desc } from "drizzle-orm";
-import { auth } from "@/lib/auth";
+import { getAuth } from "@/lib/auth";
 
 const estadosValidos = [
   "pendiente",
@@ -15,7 +15,9 @@ const estadosValidos = [
 
 export async function GET(request: Request) {
   try {
-    // Comprobar la sesión
+    const auth = await getAuth();
+    const db = await getDb();
+
     const session = await auth.api.getSession({
       headers: await headers(),
     });
@@ -27,7 +29,6 @@ export async function GET(request: Request) {
       );
     }
 
-    // Buscar el cliente asociado al usuario
     const cliente = await db.query.clientes.findFirst({
       where: eq(clientes.userId, session.user.id),
     });
@@ -36,13 +37,14 @@ export async function GET(request: Request) {
       return NextResponse.json([]);
     }
 
-    // Obtener el filtro de estado
     const { searchParams } = new URL(request.url);
     const estado = searchParams.get("estado");
 
     if (
       estado &&
-      !estadosValidos.includes(estado as (typeof estadosValidos)[number])
+      !estadosValidos.includes(
+        estado as (typeof estadosValidos)[number]
+      )
     ) {
       return NextResponse.json(
         { error: "Estado no válido" },
@@ -50,7 +52,6 @@ export async function GET(request: Request) {
       );
     }
 
-    // Consultar únicamente los pedidos del cliente
     const listaPedidos = await db.query.pedidos.findMany({
       with: {
         cliente: true,

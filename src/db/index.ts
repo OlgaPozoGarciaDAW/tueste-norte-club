@@ -1,12 +1,12 @@
 
-import Database from "better-sqlite3";
-import { drizzle } from "drizzle-orm/better-sqlite3";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
+import { drizzle } from "drizzle-orm/d1";
 import * as schema from "./schema";
 
-const sqlite = new Database("./data/local.db");
+export async function getDb() {
+  const { env } = await getCloudflareContext({ async: true });
 
-// Activamos las claves foráneas de SQLite.
-sqlite.pragma("foreign_keys = ON");
-
-// Creamos la conexión con Drizzle.
-export const db = drizzle(sqlite, { schema });
+  return drizzle(env.tueste_norte_club_db, {
+    schema,
+  });
+}

@@ -1,10 +1,12 @@
-
 import Link from "next/link";
-import { db } from "../../db";
+import { getDb } from "../../db";
 import { planes } from "../../db/schema";
 import FormularioSuscripcion from "../components/FormularioSuscripcion";
 
+export const dynamic = "force-dynamic";
+
 export default async function SuscripcionPage() {
+  const db = await getDb();
   const planesDisponibles = await db.select().from(planes);
 
   return (

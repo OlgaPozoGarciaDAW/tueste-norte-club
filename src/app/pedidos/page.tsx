@@ -3,27 +3,29 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { eq, desc } from "drizzle-orm";
 
-import { auth } from "@/lib/auth";
-import { db } from "../../db";
+import { getAuth } from "@/lib/auth";
+import { getDb } from "../../db";
 import { clientes, pedidos } from "../../db/schema";
 
 export default async function PedidosPage() {
+  const auth = await getAuth();
+  const db = await getDb();
+
   // Comprobar la sesión del usuario
   const session = await auth.api.getSession({
     headers: await headers(),
   });
 
-  // Si no hay sesión, redirigir al login
   if (!session) {
     redirect("/login");
   }
 
-  // Buscar el cliente asociado a la cuenta
+  // Buscar únicamente el cliente asociado a la cuenta
   const cliente = await db.query.clientes.findFirst({
     where: eq(clientes.userId, session.user.id),
   });
 
-  // Si no tiene cliente asociado, no mostrar pedidos
+  // Consultar únicamente los pedidos de ese cliente
   const listaPedidos = cliente
     ? await db.query.pedidos.findMany({
         where: eq(pedidos.clienteId, cliente.id),

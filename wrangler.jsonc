@@ -1,0 +1,32 @@
+
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "main": ".open-next/worker.js",
+  "name": "tueste-norte-club",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": [
+    "nodejs_compat",
+    "global_fetch_strictly_public"
+  ],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    {
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "tueste-norte-club"
+    }
+  ],
+  "images": {
+    "binding": "IMAGES"
+  },
+  "d1_databases": [
+    {
+      "binding": "tueste_norte_club_db",
+      "database_name": "tueste-norte-club-db",
+      "database_id": "3e18f71d-7e18-4c08-9072-c6483aa0976a",
+      "migrations_dir": "drizzle"
+    }
+  ]
+}

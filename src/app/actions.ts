@@ -1,9 +1,12 @@
 
 "use server";
 
+import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
-import { db } from "../db";
-import { clientes } from "../db/schema";
+import { eq } from "drizzle-orm";
+import { getDb } from "../db";
+import { clientes, planes } from "../db/schema";
+import { getAuth } from "@/lib/auth";
 
 export async function registrarCliente(
   _estado: { success: boolean; message: string },
@@ -28,13 +31,48 @@ export async function registrarCliente(
   }
 
   try {
+    const auth = await getAuth();
+
+    const session = await auth.api.getSession({
+      headers: await headers(),
+    });
+
+    if (!session) {
+      return {
+        success: false,
+        message: "Debes iniciar sesión para suscribirte.",
+      };
+    }
+
+    if (email !== session.user.email.toLowerCase()) {
+      return {
+        success: false,
+        message: "Utiliza el correo electrónico de tu cuenta.",
+      };
+    }
+
+    const db = await getDb();
+
+    const plan = await db.query.planes.findFirst({
+      where: eq(planes.id, planId),
+    });
+
+    if (!plan) {
+      return {
+        success: false,
+        message: "El plan seleccionado no existe.",
+      };
+    }
+
     await db.insert(clientes).values({
       nombre,
-      email,
+      email: session.user.email.toLowerCase(),
       planId,
+      userId: session.user.id,
     });
 
     revalidatePath("/suscripcion");
+    revalidatePath("/pedidos");
     revalidatePath("/");
 
     return {
@@ -51,6 +89,8 @@ export async function registrarCliente(
         message: "Este correo electrónico ya está registrado.",
       };
     }
+
+    console.error("Error al registrar el cliente:", error);
 
     return {
       success: false,
