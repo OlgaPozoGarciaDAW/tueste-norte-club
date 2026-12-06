@@ -3,13 +3,96 @@
 
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "../db";
 import { clientes, planes } from "../db/schema";
 import { getAuth } from "@/lib/auth";
+import {
+  crearOperacionesPausaSuscripcion,
+  type RepositorioPausaSuscripcion,
+  type ResultadoOperacionSuscripcion,
+} from "@/lib/pausa-suscripcion-operaciones";
+
+type EstadoAccion = {
+  success: boolean;
+  message: string;
+};
+
+async function crearOperacionesPausa() {
+  return crearOperacionesPausaSuscripcion({
+    obtenerSesion: async () => {
+      const auth = await getAuth();
+      return auth.api.getSession({
+        headers: await headers(),
+      });
+    },
+    obtenerRepositorio: async () => {
+      const db = await getDb();
+
+      const repositorio: RepositorioPausaSuscripcion = {
+        async buscarPorUsuario(userId) {
+          const cliente = await db.query.clientes.findFirst({
+            columns: { estadoSuscripcion: true },
+            where: eq(clientes.userId, userId),
+          });
+
+          return cliente ?? null;
+        },
+        async pausarSiActiva(userId, pausaIniciadaAt, pausaFinalizaAt) {
+          const actualizadas = await db
+            .update(clientes)
+            .set({
+              estadoSuscripcion: "pausada",
+              pausaIniciadaAt,
+              pausaFinalizaAt,
+            })
+            .where(
+              and(
+                eq(clientes.userId, userId),
+                eq(clientes.estadoSuscripcion, "activa"),
+              ),
+            )
+            .returning({ id: clientes.id });
+
+          return actualizadas.length > 0;
+        },
+        async reactivarSiPausada(userId) {
+          const actualizadas = await db
+            .update(clientes)
+            .set({
+              estadoSuscripcion: "activa",
+              pausaIniciadaAt: null,
+              pausaFinalizaAt: null,
+            })
+            .where(
+              and(
+                eq(clientes.userId, userId),
+                eq(clientes.estadoSuscripcion, "pausada"),
+              ),
+            )
+            .returning({ id: clientes.id });
+
+          return actualizadas.length > 0;
+        },
+      };
+
+      return repositorio;
+    },
+  });
+}
+
+function revalidarPerfilSiCorrecto(
+  resultado: ResultadoOperacionSuscripcion,
+): ResultadoOperacionSuscripcion {
+  if (resultado.success) {
+    revalidatePath("/club/perfil");
+  }
+
+  return resultado;
+}
 
 export async function registrarCliente(
-  _estado: { success: boolean; message: string },
+  _estado: EstadoAccion,
   formData: FormData
 ) {
   const nombre = String(formData.get("nombre") ?? "").trim();
@@ -97,4 +180,26 @@ export async function registrarCliente(
       message: "No se ha podido registrar la suscripción.",
     };
   }
+}
+
+export async function pausarSuscripcion(
+  _estado: EstadoAccion,
+  formData: FormData,
+): Promise<ResultadoOperacionSuscripcion> {
+  const operaciones = await crearOperacionesPausa();
+  const resultado = await operaciones.pausar(formData);
+
+  return revalidarPerfilSiCorrecto(resultado);
+}
+
+export async function reactivarSuscripcion(
+  _estado: EstadoAccion,
+  _formData: FormData,
+): Promise<ResultadoOperacionSuscripcion> {
+  void _estado;
+  void _formData;
+  const operaciones = await crearOperacionesPausa();
+  const resultado = await operaciones.reactivar();
+
+  return revalidarPerfilSiCorrecto(resultado);
 }

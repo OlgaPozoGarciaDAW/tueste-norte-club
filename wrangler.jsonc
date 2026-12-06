@@ -1,7 +1,7 @@
 
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "main": ".open-next/worker.js",
+  "main": "src/worker.ts",
   "name": "tueste-norte-club",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": [
@@ -28,5 +28,8 @@
       "database_id": "3e18f71d-7e18-4c08-9072-c6483aa0976a",
       "migrations_dir": "drizzle"
     }
-  ]
+  ],
+  "triggers": {
+    "crons": ["0 0 * * *"]
+  }
 }

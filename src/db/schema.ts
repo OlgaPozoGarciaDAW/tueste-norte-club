@@ -27,6 +27,15 @@ export const clientes = sqliteTable("clientes", {
   userId: text("user_id")
     .unique()
     .references(() => user.id),
+  estadoSuscripcion: text("estado_suscripcion")
+    .notNull()
+    .default("activa"),
+  pausaIniciadaAt: integer("pausa_iniciada_at", {
+    mode: "timestamp_ms",
+  }),
+  pausaFinalizaAt: integer("pausa_finaliza_at", {
+    mode: "timestamp_ms",
+  }),
 });
 
 // Tabla de pedidos mensuales
